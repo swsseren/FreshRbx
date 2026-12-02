@@ -1814,7 +1814,9 @@
 
   function updateChatDockOffset() {
     if (!dom.ui) return;
-    const chatEl = document.getElementById("chat-container");
+    const chatEl =
+      document.getElementById("chat-container") ||
+      document.querySelector(".chat-main, .chat-windows-header");
     const hasDockedChat = Boolean(
       chatEl && chatEl.offsetHeight > 0 && chatEl.offsetWidth > 0
     );
@@ -1972,31 +1974,39 @@
   });
 
   function attachSubtreeObservers() {
-    const rootTarget = document.documentElement || document;
-    if (rootTarget && dom.observedRoot !== rootTarget) {
-      rootObserver.disconnect();
-      rootObserver.observe(rootTarget, {
-        childList: true,
-        attributes: rootTarget === document.documentElement,
-        attributeFilter: [
-          "data-freshrbx-preset",
-          "data-freshrbx-has-bg",
-          "data-freshrbx-accent-tone",
-        ],
-      });
-      dom.observedRoot = rootTarget;
-    }
+    try {
+      const rootTarget = document.documentElement || document;
+      if (rootTarget && dom.observedRoot !== rootTarget) {
+        rootObserver.disconnect();
+        const observeOptions =
+          rootTarget === document.documentElement
+            ? {
+                childList: true,
+                attributes: true,
+                attributeFilter: [
+                  "data-freshrbx-preset",
+                  "data-freshrbx-has-bg",
+                  "data-freshrbx-accent-tone",
+                ],
+              }
+            : { childList: true };
+        rootObserver.observe(rootTarget, observeOptions);
+        dom.observedRoot = rootTarget;
+      }
 
-    if (document.head && dom.observedHead !== document.head) {
-      headObserver.disconnect();
-      headObserver.observe(document.head, { childList: true });
-      dom.observedHead = document.head;
-    }
+      if (document.head && dom.observedHead !== document.head) {
+        headObserver.disconnect();
+        headObserver.observe(document.head, { childList: true });
+        dom.observedHead = document.head;
+      }
 
-    if (document.body && dom.observedBody !== document.body) {
-      bodyObserver.disconnect();
-      bodyObserver.observe(document.body, { childList: true });
-      dom.observedBody = document.body;
+      if (document.body && dom.observedBody !== document.body) {
+        bodyObserver.disconnect();
+        bodyObserver.observe(document.body, { childList: true });
+        dom.observedBody = document.body;
+      }
+    } catch (_) {
+      // Keep bootstrap resilient if DOM nodes transition mid-observation
     }
   }
 
@@ -2045,20 +2055,22 @@
     syncUiFromState();
   }
 
-  // Immediate synchronous bootstrap to prevent white flash before DOMContentLoaded
-  ensureStyles();
-  applyThemeToDocument();
-  if (document.body) {
-    ensureBackgroundLayers();
-    ensureUiHost();
-  }
-  attachSubtreeObservers();
-  hookHistoryNavigation();
-
+  // Register lifecycle listeners first so mount never depends on early DOM timing
+  window.addEventListener("load", ensureAll, { once: true });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensureAll, { once: true });
+    // Immediate synchronous bootstrap to prevent white flash before DOMContentLoaded
+    ensureStyles();
+    applyThemeToDocument();
+    if (document.body) {
+      ensureBackgroundLayers();
+      ensureUiHost();
+    }
+    attachSubtreeObservers();
+  } else {
+    ensureAll();
   }
-  window.addEventListener("load", ensureAll, { once: true });
+  hookHistoryNavigation();
 
   // Hydrate persisted settings and custom CSS from Rust backend
   void hydrateFromBackend();
