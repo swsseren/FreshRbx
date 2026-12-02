@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-load-custom-css"
+description = "Enables the load_custom_css command without any pre-configured scope."
+commands.allow = ["load_custom_css"]
+
+[[permission]]
+identifier = "deny-load-custom-css"
+description = "Denies the load_custom_css command without any pre-configured scope."
+commands.deny = ["load_custom_css"]

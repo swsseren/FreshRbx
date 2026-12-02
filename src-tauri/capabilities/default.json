@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Strictly scoped remote IPC capability for Roblox domains: custom theme commands and file picker dialog only.",
+  "windows": ["main"],
+  "local": false,
+  "remote": {
+    "urls": ["https://*.roblox.com/*", "https://roblox.com/*"]
+  },
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "allow-load-config",
+    "allow-save-config",
+    "allow-pick-background-image",
+    "allow-load-custom-css",
+    "allow-save-custom-css"
+  ]
+}

@@ -1,0 +1,24 @@
+# Rust / Cargo build outputs
+# Note: src-tauri/Cargo.lock, src-tauri/icons/, and src-tauri/capabilities/ are intentionally tracked.
+src-tauri/target/
+target/
+
+# Generated Tauri schemas and build artifacts
+src-tauri/gen/
+
+# Local portable configuration and test artifacts
+config.json
+custom.css
+.portable
+/dist/
+/stage/
+FreshRbx-*.zip
+SHA256SUMS.txt
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.log

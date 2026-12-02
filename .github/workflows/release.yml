@@ -1,0 +1,143 @@
+name: Release Windows Portable
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional release version label (defaults to tag name or short commit SHA)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows-portable:
+    name: Build Windows x64 Portable
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Resolve build version
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GITHUB_REF_STR: ${{ github.ref }}
+          GITHUB_REF_NAME_STR: ${{ github.ref_name }}
+          GITHUB_SHA_STR: ${{ github.sha }}
+        run: |
+          $rawVersion = $env:INPUT_VERSION
+          if ([string]::IsNullOrWhiteSpace($rawVersion)) {
+            if ($env:GITHUB_REF_STR.StartsWith("refs/tags/")) {
+              $rawVersion = $env:GITHUB_REF_NAME_STR
+            } else {
+              $shortSha = $env:GITHUB_SHA_STR.Substring(0, 7)
+              $rawVersion = "dev-$shortSha"
+            }
+          }
+          $safeVersion = ($rawVersion.Trim() -replace '[^A-Za-z0-9._-]', '-')
+          if ([string]::IsNullOrWhiteSpace($safeVersion)) {
+            $safeVersion = "dev"
+          }
+          "version=$safeVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "Resolved build version: $safeVersion"
+
+      - name: Run unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Run Clippy lints
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build release binary
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Package portable ZIP and generate SHA256SUMS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $binaryPath = Join-Path $PWD 'src-tauri/target/release/freshrbx.exe'
+          if (-not (Test-Path -LiteralPath $binaryPath)) {
+            throw "Expected release binary not found at: $binaryPath"
+          }
+
+          $stageDir = Join-Path $PWD 'stage'
+          $distDir = Join-Path $PWD 'dist'
+          $zipName = 'FreshRbx-windows-x64-portable.zip'
+          $zipPath = Join-Path $distDir $zipName
+          $sumsPath = Join-Path $distDir 'SHA256SUMS.txt'
+
+          Remove-Item -LiteralPath $stageDir, $distDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $stageDir, $distDir -Force | Out-Null
+
+          Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $stageDir 'freshrbx.exe')
+          Copy-Item -LiteralPath (Join-Path $PWD 'README.md') -Destination (Join-Path $stageDir 'README.md')
+          Copy-Item -LiteralPath (Join-Path $PWD 'LICENSE') -Destination (Join-Path $stageDir 'LICENSE')
+          [System.IO.File]::WriteAllBytes((Join-Path $stageDir '.portable'), [byte[]]@())
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $stageDir,
+            $zipPath,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
+
+          # Verify all expected files (including the .portable dotfile) are inside the ZIP
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName }
+            Write-Host "Archive entries: $($entries -join ', ')"
+            foreach ($expected in @('freshrbx.exe', '.portable', 'README.md', 'LICENSE')) {
+              if ($entries -notcontains $expected) {
+                throw "Missing expected file '$expected' in $zipName"
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sumsContent = "$hash  $zipName`n"
+          [System.IO.File]::WriteAllText($sumsPath, $sumsContent, [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Generated SHA256SUMS.txt: $hash  $zipName"
+
+      - name: Upload portable build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshRbx-windows-x64-portable-${{ steps.meta.outputs.version }}
+          path: |
+            dist/FreshRbx-windows-x64-portable.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/FreshRbx-windows-x64-portable.zip
+            dist/SHA256SUMS.txt
