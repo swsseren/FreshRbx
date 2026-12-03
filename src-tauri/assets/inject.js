@@ -59,6 +59,14 @@
     bgImageSource: null,
     bgImageValue: "none",
     appliedVars: null,
+    preblurredKey: null,
+    preblurredDataUrl: null,
+    pendingBlurKey: null,
+    preblurTimer: null,
+    lastNavPath: null,
+    lastNavLinkCount: -1,
+    lastNavHadMatch: false,
+    navSettleTimer: null,
   };
 
   const dom = {
@@ -192,10 +200,76 @@
     return dataUrl.replace(/["'\\\r\n()]/g, "");
   }
 
+  function getBlurCacheKey(dataUrl, blurPx) {
+    if (!dataUrl || blurPx <= 0) return null;
+    return `${dataUrl.length}:${dataUrl.slice(0, 64)}:${dataUrl.slice(-32)}:${blurPx}`;
+  }
+
+  function schedulePreblurWallpaper(dataUrl, blurPx, blurKey) {
+    if (!blurKey || state.preblurredKey === blurKey || state.pendingBlurKey === blurKey) {
+      return;
+    }
+    if (state.preblurTimer !== null) {
+      window.clearTimeout(state.preblurTimer);
+      state.preblurTimer = null;
+    }
+    state.preblurTimer = window.setTimeout(() => {
+      state.preblurTimer = null;
+      const cfg = state.config;
+      if (getBlurCacheKey(cfg.backgroundDataUrl, cfg.blurPx) !== blurKey) return;
+      state.pendingBlurKey = blurKey;
+
+      const img = new Image();
+      img.onload = () => {
+        if (getBlurCacheKey(state.config.backgroundDataUrl, state.config.blurPx) !== blurKey) {
+          if (state.pendingBlurKey === blurKey) state.pendingBlurKey = null;
+          return;
+        }
+        try {
+          const srcW = Math.max(1, img.naturalWidth || 1280);
+          const srcH = Math.max(1, img.naturalHeight || 720);
+          const maxDim = 1280;
+          const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+          const targetW = Math.max(64, Math.round(srcW * scale));
+          const targetH = Math.max(64, Math.round(srcH * scale));
+          const scaledBlur = Math.max(0.5, blurPx * Math.max(0.45, scale));
+          const pad = Math.ceil(scaledBlur * 2);
+
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d", { alpha: false });
+          if (!ctx) {
+            state.pendingBlurKey = null;
+            return;
+          }
+          ctx.filter = `blur(${scaledBlur.toFixed(1)}px)`;
+          ctx.drawImage(img, -pad, -pad, targetW + pad * 2, targetH + pad * 2);
+
+          const outUrl = canvas.toDataURL("image/jpeg", 0.86);
+          if (state.pendingBlurKey === blurKey) {
+            state.pendingBlurKey = null;
+          }
+          if (outUrl && outUrl.startsWith("data:image/")) {
+            state.preblurredKey = blurKey;
+            state.preblurredDataUrl = outUrl;
+            applyThemeToDocument();
+          }
+        } catch (_) {
+          if (state.pendingBlurKey === blurKey) state.pendingBlurKey = null;
+        }
+      };
+      img.onerror = () => {
+        if (state.pendingBlurKey === blurKey) state.pendingBlurKey = null;
+      };
+      img.src = dataUrl;
+    }, 120);
+  }
+
   // Memoized because the wallpaper can be a ~33 MB base64 string; re-running the regex
   // on every slider event was the single most expensive path in the overlay.
   function bgImageCss(hasBg, dataUrl) {
-    if (!hasBg) {
+    if (!hasBg || !dataUrl) {
       state.bgImageSource = null;
       state.bgImageValue = "none";
       return "none";
@@ -268,7 +342,7 @@
   // Style & Theme Application (Runs immediately to prevent white flicker)
   // =========================================================================
 
-  function ensureStyles() {
+  function ensureStyles(forceMoveToEnd = false) {
     const targetParent = document.head || document.documentElement;
     if (!targetParent) return;
 
@@ -296,13 +370,14 @@
     }
     dom.customStyle = customStyle;
 
-    // Keep themeStyle + customStyle at the very end of <head> so late-loaded Roblox
-    // stylesheets / Emotion chunks never override FreshRbx rules.
+    // Never fight continuous Emotion <style> insertions during scroll (which forces
+    // full-document style recalculation). Only ensure our tags exist in sequence,
+    // plus one settled move-to-end after page load or SPA route transition.
     if (
       themeStyle.parentNode !== targetParent ||
       customStyle.parentNode !== targetParent ||
       themeStyle.nextElementSibling !== customStyle ||
-      targetParent.lastElementChild !== customStyle
+      (forceMoveToEnd && targetParent.lastElementChild !== customStyle)
     ) {
       targetParent.appendChild(themeStyle);
       targetParent.appendChild(customStyle);
@@ -328,6 +403,21 @@
     const luminance = getRelativeLuminance(rgb);
     const isLightAccent = luminance >= 0.42;
     const modalOpacity = Math.min(0.96, cfg.cardOpacity + 0.14).toFixed(2);
+    const blurKey = hasBg ? getBlurCacheKey(cfg.backgroundDataUrl, cfg.blurPx) : null;
+    const preblurReady =
+      !hasBg ||
+      cfg.blurPx <= 0 ||
+      (blurKey !== null &&
+        state.preblurredKey === blurKey &&
+        Boolean(state.preblurredDataUrl));
+    const effectiveBgDataUrl =
+      hasBg &&
+      cfg.blurPx > 0 &&
+      blurKey !== null &&
+      state.preblurredKey === blurKey &&
+      state.preblurredDataUrl
+        ? state.preblurredDataUrl
+        : cfg.backgroundDataUrl;
 
     state.applyingDocumentTheme = true;
     try {
@@ -338,6 +428,10 @@
       if (root.getAttribute("data-freshrbx-has-bg") !== hasBgAttr) {
         root.setAttribute("data-freshrbx-has-bg", hasBgAttr);
       }
+      const preblurAttr = preblurReady ? "true" : "false";
+      if (root.getAttribute("data-freshrbx-preblurred") !== preblurAttr) {
+        root.setAttribute("data-freshrbx-preblurred", preblurAttr);
+      }
       const toneAttr = isLightAccent ? "light" : "dark";
       if (root.getAttribute("data-freshrbx-accent-tone") !== toneAttr) {
         root.setAttribute("data-freshrbx-accent-tone", toneAttr);
@@ -345,7 +439,7 @@
 
       const style = root.style;
       const vars = {
-        "--frbx-bg-image": bgImageCss(hasBg, cfg.backgroundDataUrl),
+        "--frbx-bg-image": bgImageCss(hasBg, effectiveBgDataUrl),
         "--frbx-bg-blur": `${cfg.blurPx}px`,
         "--frbx-overlay-opacity": String(cfg.overlayOpacity),
         "--frbx-card-opacity": String(cfg.cardOpacity),
@@ -382,6 +476,10 @@
         "--ui-accent-contrast",
         isLightAccent ? "#09090b" : "#fafafa"
       );
+    }
+
+    if (blurKey && !preblurReady) {
+      schedulePreblurWallpaper(cfg.backgroundDataUrl, cfg.blurPx, blurKey);
     }
   }
 
@@ -2096,13 +2194,24 @@
   // SPA Resilience (Coalesced rAF Ensure + MutationObservers + History Hooks)
   // =========================================================================
 
-  function syncActiveNavLinks() {
+  function syncActiveNavLinks(force = false) {
     const links = document.querySelectorAll(
       "#navigation a[href], .rbx-left-col a[href], nav a[href]"
     );
     if (!links.length) return;
 
     const currentPath = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    if (
+      !force &&
+      state.lastNavPath === currentPath &&
+      state.lastNavLinkCount === links.length &&
+      (!state.lastNavHadMatch ||
+        document.querySelector("[data-freshrbx-nav-active='true']") !== null)
+    ) {
+      return;
+    }
+
+    let hadMatch = false;
     for (const link of links) {
       let match = false;
       try {
@@ -2112,6 +2221,7 @@
       } catch (_) {
         match = false;
       }
+      if (match) hadMatch = true;
       const nextAttr = match ? "true" : null;
       const prevAttr = link.getAttribute("data-freshrbx-nav-active");
       if (prevAttr !== nextAttr) {
@@ -2122,6 +2232,21 @@
         }
       }
     }
+    state.lastNavPath = currentPath;
+    state.lastNavLinkCount = links.length;
+    state.lastNavHadMatch = hadMatch;
+  }
+
+  function scheduleSettledStyleMove() {
+    if (state.navSettleTimer !== null) {
+      window.clearTimeout(state.navSettleTimer);
+      state.navSettleTimer = null;
+    }
+    state.navSettleTimer = window.setTimeout(() => {
+      state.navSettleTimer = null;
+      ensureStyles(true);
+      syncActiveNavLinks(true);
+    }, 650);
   }
 
   function ensureAll() {
@@ -2156,8 +2281,7 @@
     if (
       !dom.customStyle ||
       dom.customStyle.parentNode !== targetParent ||
-      dom.themeStyle.nextElementSibling !== dom.customStyle ||
-      targetParent.lastElementChild !== dom.customStyle
+      dom.themeStyle.nextElementSibling !== dom.customStyle
     ) {
       return true;
     }
@@ -2253,6 +2377,7 @@
                 attributeFilter: [
                   "data-freshrbx-preset",
                   "data-freshrbx-has-bg",
+                  "data-freshrbx-preblurred",
                   "data-freshrbx-accent-tone",
                 ],
               }
@@ -2285,6 +2410,7 @@
         window.history[methodName] = function freshRbxHistoryWrapper() {
           const result = original.apply(this, arguments);
           scheduleEnsure();
+          scheduleSettledStyleMove();
           return result;
         };
       };
@@ -2294,8 +2420,12 @@
       // Ignore if history methods are non-writable
     }
 
-    window.addEventListener("popstate", scheduleEnsure, { passive: true });
-    window.addEventListener("hashchange", scheduleEnsure, { passive: true });
+    const onRouteChange = () => {
+      scheduleEnsure();
+      scheduleSettledStyleMove();
+    };
+    window.addEventListener("popstate", onRouteChange, { passive: true });
+    window.addEventListener("hashchange", onRouteChange, { passive: true });
   }
 
   // =========================================================================
@@ -2326,7 +2456,10 @@
   window.addEventListener(
     "load",
     () => {
+      ensureStyles(true);
       ensureAll();
+      syncActiveNavLinks(true);
+      scheduleSettledStyleMove();
       window.setTimeout(updateChatDockOffset, 1200);
     },
     { once: true }

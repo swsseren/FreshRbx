@@ -63,9 +63,7 @@ pub fn toggle_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
         .get_webview_window("main")
         .ok_or_else(|| "FreshRbx main window is unavailable".to_string())?;
     let next = !window.is_fullscreen().unwrap_or(false);
-    window
-        .set_fullscreen(next)
-        .map_err(|e| format!("Failed to toggle fullscreen: {e}"))?;
+    crate::set_fullscreen_to(&window, next)?;
     Ok(next)
 }
 
