@@ -296,21 +296,16 @@
     }
     dom.customStyle = customStyle;
 
-    // Ensure themeStyle is attached inside targetParent
-    if (themeStyle.parentNode !== targetParent) {
-      targetParent.appendChild(themeStyle);
-    }
-
-    // Ensure customStyle is attached immediately after themeStyle so user CSS overrides theme
+    // Keep themeStyle + customStyle at the very end of <head> so late-loaded Roblox
+    // stylesheets / Emotion chunks never override FreshRbx rules.
     if (
+      themeStyle.parentNode !== targetParent ||
       customStyle.parentNode !== targetParent ||
-      themeStyle.nextSibling !== customStyle
+      themeStyle.nextElementSibling !== customStyle ||
+      targetParent.lastElementChild !== customStyle
     ) {
-      if (themeStyle.nextSibling) {
-        targetParent.insertBefore(customStyle, themeStyle.nextSibling);
-      } else {
-        targetParent.appendChild(customStyle);
-      }
+      targetParent.appendChild(themeStyle);
+      targetParent.appendChild(customStyle);
     }
   }
 
@@ -2161,7 +2156,8 @@
     if (
       !dom.customStyle ||
       dom.customStyle.parentNode !== targetParent ||
-      dom.themeStyle.nextSibling !== dom.customStyle
+      dom.themeStyle.nextElementSibling !== dom.customStyle ||
+      targetParent.lastElementChild !== dom.customStyle
     ) {
       return true;
     }
