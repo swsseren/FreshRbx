@@ -14,6 +14,9 @@ pub const DEFAULT_BLUR_PX: f32 = 12.0;
 pub const DEFAULT_OVERLAY_OPACITY: f32 = 0.72;
 pub const DEFAULT_CARD_OPACITY: f32 = 0.78;
 pub const DEFAULT_ACCENT_COLOR: &str = "#e4e4e7";
+pub const DEFAULT_START_FULLSCREEN: bool = true;
+pub const DEFAULT_CLOSE_TO_TRAY: bool = true;
+pub const DEFAULT_AUTO_HIDE_ON_PLAY: bool = true;
 
 pub const MIN_BLUR_PX: f32 = 0.0;
 pub const MAX_BLUR_PX: f32 = 40.0;
@@ -49,6 +52,9 @@ pub struct ThemeConfig {
     pub overlay_opacity: f32,
     pub card_opacity: f32,
     pub accent_color: String,
+    pub start_fullscreen: bool,
+    pub close_to_tray: bool,
+    pub auto_hide_on_play: bool,
 }
 
 impl Default for ThemeConfig {
@@ -61,6 +67,9 @@ impl Default for ThemeConfig {
             overlay_opacity: DEFAULT_OVERLAY_OPACITY,
             card_opacity: DEFAULT_CARD_OPACITY,
             accent_color: DEFAULT_ACCENT_COLOR.to_string(),
+            start_fullscreen: DEFAULT_START_FULLSCREEN,
+            close_to_tray: DEFAULT_CLOSE_TO_TRAY,
+            auto_hide_on_play: DEFAULT_AUTO_HIDE_ON_PLAY,
         }
     }
 }
@@ -114,6 +123,9 @@ impl ThemeConfig {
                 DEFAULT_CARD_OPACITY,
             ),
             accent_color,
+            start_fullscreen: self.start_fullscreen,
+            close_to_tray: self.close_to_tray,
+            auto_hide_on_play: self.auto_hide_on_play,
         }
     }
 }
@@ -534,6 +546,7 @@ mod tests {
             overlay_opacity: -5.0,
             card_opacity: f32::NAN,
             accent_color: "red; background: url(evil)".to_string(),
+            ..ThemeConfig::default()
         };
 
         let clean = dirty.sanitized();
@@ -694,6 +707,9 @@ mod tests {
             overlay_opacity: 0.65,
             card_opacity: 0.82,
             accent_color: "#22C55E".to_string(),
+            start_fullscreen: false,
+            close_to_tray: false,
+            auto_hide_on_play: true,
         };
 
         save_config_to_dir(dir.path(), &cfg).expect("save config");
@@ -703,6 +719,8 @@ mod tests {
         let stored_val: serde_json::Value = serde_json::from_str(&stored_raw).expect("parse json");
         assert!(stored_val["backgroundDataUrl"].is_null());
         assert_eq!(stored_val["accentColor"], "#22c55e");
+        assert_eq!(stored_val["startFullscreen"], false);
+        assert_eq!(stored_val["closeToTray"], false);
 
         // Loading automatically re-hydrates background_data_url from background_path
         let loaded = load_config_from_dir(dir.path()).expect("load config");
@@ -710,6 +728,9 @@ mod tests {
         assert_eq!(loaded.background_data_url, Some(expected_data_url));
         assert_eq!(loaded.blur_px, 18.5);
         assert_eq!(loaded.accent_color, "#22c55e");
+        assert!(!loaded.start_fullscreen);
+        assert!(!loaded.close_to_tray);
+        assert!(loaded.auto_hide_on_play);
 
         // If the wallpaper file is later removed, loading still succeeds gracefully
         fs::remove_file(&bg_file).unwrap();

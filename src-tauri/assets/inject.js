@@ -24,14 +24,17 @@
     overlayOpacity: 0.72,
     cardOpacity: 0.78,
     accentColor: "#e4e4e7",
+    startFullscreen: true,
+    closeToTray: true,
+    autoHideOnPlay: true,
   });
 
   const ACCENT_SWATCHES = Object.freeze([
     { hex: "#e4e4e7", label: "Zinc" },
-    { hex: "#ffffff", label: "Pure White" },
-    { hex: "#94a3b8", label: "Slate" },
     { hex: "#38bdf8", label: "Steel Sky" },
-    { hex: "#10b981", label: "Muted Emerald" },
+    { hex: "#10b981", label: "Emerald" },
+    { hex: "#a78bfa", label: "Muted Violet" },
+    { hex: "#f43f5e", label: "Crimson Rose" },
   ]);
 
   const THEME_CSS_TEXT =
@@ -53,6 +56,9 @@
     ensureScheduled: false,
     applyingDocumentTheme: false,
     chatOffset: false,
+    bgImageSource: null,
+    bgImageValue: "none",
+    appliedVars: null,
   };
 
   const dom = {
@@ -66,7 +72,12 @@
     observedHead: null,
     observedBody: null,
     observedRoot: null,
+    appliedRoot: null,
     chatOffsetScheduled: false,
+    chatDockEl: null,
+    chatResizeObserver: null,
+    chatProbeTimer: null,
+    chatProbeAttempts: 0,
   };
 
   // =========================================================================
@@ -181,6 +192,21 @@
     return dataUrl.replace(/["'\\\r\n()]/g, "");
   }
 
+  // Memoized because the wallpaper can be a ~33 MB base64 string; re-running the regex
+  // on every slider event was the single most expensive path in the overlay.
+  function bgImageCss(hasBg, dataUrl) {
+    if (!hasBg) {
+      state.bgImageSource = null;
+      state.bgImageValue = "none";
+      return "none";
+    }
+    if (state.bgImageSource !== dataUrl) {
+      state.bgImageSource = dataUrl;
+      state.bgImageValue = `url("${sanitizeCssUrl(dataUrl)}")`;
+    }
+    return state.bgImageValue;
+  }
+
   function extractFileName(filePath) {
     if (typeof filePath !== "string" || !filePath.trim()) return "";
     const normalized = filePath.replace(/\\/g, "/");
@@ -223,6 +249,18 @@
         ).toFixed(2)
       ),
       accentColor: normalizeHex(src.accentColor, DEFAULT_CONFIG.accentColor),
+      startFullscreen:
+        typeof src.startFullscreen === "boolean"
+          ? src.startFullscreen
+          : DEFAULT_CONFIG.startFullscreen,
+      closeToTray:
+        typeof src.closeToTray === "boolean"
+          ? src.closeToTray
+          : DEFAULT_CONFIG.closeToTray,
+      autoHideOnPlay:
+        typeof src.autoHideOnPlay === "boolean"
+          ? src.autoHideOnPlay
+          : DEFAULT_CONFIG.autoHideOnPlay,
     };
   }
 
@@ -311,28 +349,29 @@
       }
 
       const style = root.style;
-      style.setProperty(
-        "--frbx-bg-image",
-        hasBg ? `url("${sanitizeCssUrl(cfg.backgroundDataUrl)}")` : "none"
-      );
-      style.setProperty("--frbx-bg-blur", `${cfg.blurPx}px`);
-      style.setProperty("--frbx-overlay-opacity", String(cfg.overlayOpacity));
-      style.setProperty("--frbx-card-opacity", String(cfg.cardOpacity));
-      style.setProperty("--frbx-modal-opacity", modalOpacity);
-      style.setProperty("--frbx-accent", accentHex);
-      style.setProperty("--frbx-accent-rgb", `${rgb.r}, ${rgb.g}, ${rgb.b}`);
-      style.setProperty(
-        "--frbx-accent-soft",
-        `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`
-      );
-      style.setProperty(
-        "--frbx-accent-border",
-        `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34)`
-      );
-      style.setProperty(
-        "--frbx-accent-contrast",
-        isLightAccent ? "#09090b" : "#fafafa"
-      );
+      const vars = {
+        "--frbx-bg-image": bgImageCss(hasBg, cfg.backgroundDataUrl),
+        "--frbx-bg-blur": `${cfg.blurPx}px`,
+        "--frbx-overlay-opacity": String(cfg.overlayOpacity),
+        "--frbx-card-opacity": String(cfg.cardOpacity),
+        "--frbx-modal-opacity": modalOpacity,
+        "--frbx-accent": accentHex,
+        "--frbx-accent-rgb": `${rgb.r}, ${rgb.g}, ${rgb.b}`,
+        "--frbx-accent-soft": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`,
+        "--frbx-accent-border": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34)`,
+        "--frbx-accent-contrast": isLightAccent ? "#09090b" : "#fafafa",
+      };
+
+      // A fresh <html> element (SPA swap or navigation) has none of our inline vars, so the
+      // cache must be dropped or the new root would silently stay unstyled.
+      const cached = dom.appliedRoot === root ? state.appliedVars : null;
+      dom.appliedRoot = root;
+      for (const [name, value] of Object.entries(vars)) {
+        if (cached === null || cached[name] !== value) {
+          style.setProperty(name, value);
+        }
+      }
+      state.appliedVars = vars;
     } finally {
       state.applyingDocumentTheme = false;
     }
@@ -409,6 +448,9 @@
         overlayOpacity: state.config.overlayOpacity,
         cardOpacity: state.config.cardOpacity,
         accentColor: state.config.accentColor,
+        startFullscreen: state.config.startFullscreen,
+        closeToTray: state.config.closeToTray,
+        autoHideOnPlay: state.config.autoHideOnPlay,
       };
       await invokeCommand("save_config", { config: payload });
     } finally {
@@ -523,12 +565,12 @@
       cursor: pointer;
       opacity: 0.72;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      transition: opacity 140ms ease, background-color 140ms ease, border-color 140ms ease, bottom 160ms ease, transform 140ms ease;
+      transition: opacity 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 160ms ease;
       user-select: none;
     }
 
     .frbx-root.chat-offset #freshrbx-trigger {
-      bottom: 54px;
+      transform: translateY(-40px);
     }
 
     #freshrbx-trigger:hover,
@@ -543,6 +585,10 @@
 
     #freshrbx-trigger:active {
       transform: scale(0.98);
+    }
+
+    .frbx-root.chat-offset #freshrbx-trigger:active {
+      transform: translateY(-40px) scale(0.98);
     }
 
     .frbx-trigger-dot {
@@ -575,7 +621,7 @@
     }
 
     .frbx-root.chat-offset #freshrbx-overlay {
-      padding-bottom: 96px;
+      padding-bottom: 100px;
     }
 
     #freshrbx-overlay.is-open {
@@ -745,6 +791,76 @@
       text-overflow: ellipsis;
       white-space: nowrap;
       max-width: 210px;
+    }
+
+    /* Behaviour Switches */
+    .frbx-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .frbx-toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .frbx-toggle-text strong {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ui-text);
+      letter-spacing: -0.005em;
+    }
+
+    .frbx-toggle-text small {
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .frbx-toggle {
+      position: relative;
+      flex-shrink: 0;
+      width: 38px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid var(--ui-border);
+      border-radius: 999px;
+      background: var(--ui-surface-active);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .frbx-toggle:focus-visible {
+      outline: 2px solid var(--ui-accent);
+      outline-offset: 2px;
+    }
+
+    .frbx-toggle.is-on {
+      background: var(--ui-accent);
+      border-color: var(--ui-accent);
+    }
+
+    .frbx-toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ui-text-secondary);
+      transition: transform 140ms ease, background-color 140ms ease;
+    }
+
+    .frbx-toggle.is-on .frbx-toggle-knob {
+      transform: translateX(16px);
+      background: var(--ui-accent-contrast, #09090b);
     }
 
     /* Segmented Preset Control */
@@ -1295,6 +1411,13 @@
       state.cssEditorExpanded ? "true" : "false"
     );
     ui.cssDrawer.classList.toggle("is-open", state.cssEditorExpanded);
+
+    // Behaviour switches
+    for (const { key, btn } of ui.toggleButtons) {
+      const on = Boolean(cfg[key]);
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+      btn.classList.toggle("is-on", on);
+    }
     updateCssStatusUi();
   }
 
@@ -1470,6 +1593,39 @@
             <hr class="frbx-divider" />
 
             <div class="frbx-section">
+              <span class="frbx-label">Launcher Behaviour</span>
+              <div class="frbx-toggle-row">
+                <span class="frbx-toggle-text">
+                  <strong>Start fullscreen</strong>
+                  <small>Opens panel edge-to-edge · F11 toggles</small>
+                </span>
+                <button type="button" class="frbx-toggle" data-ref="startFullscreenBtn" role="switch" aria-checked="false" aria-label="Start fullscreen">
+                  <span class="frbx-toggle-knob"></span>
+                </button>
+              </div>
+              <div class="frbx-toggle-row">
+                <span class="frbx-toggle-text">
+                  <strong>Run in background</strong>
+                  <small>Close button hides to tray instead of quitting</small>
+                </span>
+                <button type="button" class="frbx-toggle" data-ref="closeToTrayBtn" role="switch" aria-checked="false" aria-label="Run in background">
+                  <span class="frbx-toggle-knob"></span>
+                </button>
+              </div>
+              <div class="frbx-toggle-row">
+                <span class="frbx-toggle-text">
+                  <strong>Hide while playing</strong>
+                  <small>Panel returns automatically when you leave a game</small>
+                </span>
+                <button type="button" class="frbx-toggle" data-ref="autoHideOnPlayBtn" role="switch" aria-checked="false" aria-label="Hide while playing">
+                  <span class="frbx-toggle-knob"></span>
+                </button>
+              </div>
+            </div>
+
+            <hr class="frbx-divider" />
+
+            <div class="frbx-section">
               <button type="button" class="frbx-disclosure-btn" data-ref="cssDisclosureBtn" aria-expanded="false">
                 <span class="frbx-disclosure-left">
                   ${ICONS.code}
@@ -1552,8 +1708,17 @@
       cssTextarea: q("cssTextarea"),
       cssResetBtn: q("cssResetBtn"),
       cssSaveBtn: q("cssSaveBtn"),
+      startFullscreenBtn: q("startFullscreenBtn"),
+      closeToTrayBtn: q("closeToTrayBtn"),
+      autoHideOnPlayBtn: q("autoHideOnPlayBtn"),
       resetDefaultsBtn: q("resetDefaultsBtn"),
     };
+
+    ui.toggleButtons = [
+      { key: "startFullscreen", btn: ui.startFullscreenBtn },
+      { key: "closeToTray", btn: ui.closeToTrayBtn },
+      { key: "autoHideOnPlay", btn: ui.autoHideOnPlayBtn },
+    ];
 
     // Prevent Roblox page shortcuts (such as "/" search focus) from firing while typing in FreshRbx inputs
     const isolateInputKeys = (el) => {
@@ -1564,7 +1729,7 @@
           !event.altKey &&
           !event.metaKey &&
           event.key.toLowerCase() === "t";
-        if (event.key === "Escape" || isToggle) return;
+        if (event.key === "Escape" || event.key === "F11" || isToggle) return;
         event.stopPropagation();
       });
       el.addEventListener("keypress", (event) => event.stopPropagation());
@@ -1596,6 +1761,15 @@
         if (state.config.preset === preset) return;
         state.config.preset = preset;
         applyThemeToDocument();
+        syncUiFromState();
+        void saveConfigNow();
+      });
+    }
+
+    // Launcher Behaviour Switches (persisted; Rust mirrors the runtime flags on save)
+    for (const { key, btn } of ui.toggleButtons) {
+      btn.addEventListener("click", () => {
+        state.config[key] = !state.config[key];
         syncUiFromState();
         void saveConfigNow();
       });
@@ -1814,12 +1988,52 @@
 
   function updateChatDockOffset() {
     if (!dom.ui) return;
-    const chatEl =
-      document.getElementById("chat-container") ||
-      document.querySelector(".chat-main, .chat-windows-header");
-    const hasDockedChat = Boolean(
-      chatEl && chatEl.offsetHeight > 0 && chatEl.offsetWidth > 0
-    );
+
+    // Reuse the cached visible dock node so pages without a chat dock never pay for a layout read.
+    let chatEl = dom.chatDockEl;
+    if (!chatEl || !chatEl.isConnected) {
+      chatEl = null;
+      const candidates = document.querySelectorAll(
+        "#chat-container, .react-chat-root, .chat-main, .chat-windows-header"
+      );
+      for (const el of candidates) {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.width > 0) {
+          chatEl = el;
+          break;
+        }
+      }
+      dom.chatDockEl = chatEl;
+      if (chatEl && typeof ResizeObserver === "function") {
+        if (!dom.chatResizeObserver) {
+          dom.chatResizeObserver = new ResizeObserver(() => {
+            scheduleChatOffsetCheck();
+          });
+        } else {
+          dom.chatResizeObserver.disconnect();
+        }
+        dom.chatResizeObserver.observe(chatEl);
+      }
+    }
+
+    if (chatEl) {
+      if (dom.chatProbeTimer !== null) {
+        window.clearTimeout(dom.chatProbeTimer);
+        dom.chatProbeTimer = null;
+      }
+    } else if (dom.chatProbeAttempts < 10 && dom.chatProbeTimer === null) {
+      dom.chatProbeAttempts += 1;
+      dom.chatProbeTimer = window.setTimeout(() => {
+        dom.chatProbeTimer = null;
+        updateChatDockOffset();
+      }, 750);
+    }
+
+    let hasDockedChat = false;
+    if (chatEl) {
+      const rect = chatEl.getBoundingClientRect();
+      hasDockedChat = rect.height > 0 && rect.width > 0;
+    }
     if (state.chatOffset !== hasDockedChat) {
       state.chatOffset = hasDockedChat;
       dom.ui.rootWrap.classList.toggle("chat-offset", hasDockedChat);
@@ -1827,12 +2041,40 @@
   }
 
   // =========================================================================
-  // Keyboard Shortcuts (Ctrl+Shift+T toggle, Escape close)
+  // Keyboard Shortcuts (Ctrl+Shift+T toggle, F11 fullscreen, Escape close)
   // =========================================================================
 
   window.addEventListener(
     "keydown",
     (event) => {
+      if (
+        event.key === "F11" &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !event.metaKey
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        void invokeCommand("toggle_fullscreen");
+        return;
+      }
+
+      // Diagnostic + fallback binding: proves the IPC path independently of whether
+      // WebView2 reserves F11 for itself.
+      if (
+        event.ctrlKey &&
+        event.shiftKey &&
+        !event.altKey &&
+        !event.metaKey &&
+        event.key.toLowerCase() === "f"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        void invokeCommand("toggle_fullscreen");
+        return;
+      }
+
       if (
         event.ctrlKey &&
         event.shiftKey &&
@@ -1859,6 +2101,34 @@
   // SPA Resilience (Coalesced rAF Ensure + MutationObservers + History Hooks)
   // =========================================================================
 
+  function syncActiveNavLinks() {
+    const links = document.querySelectorAll(
+      "#navigation a[href], .rbx-left-col a[href], nav a[href]"
+    );
+    if (!links.length) return;
+
+    const currentPath = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    for (const link of links) {
+      let match = false;
+      try {
+        const url = new URL(link.getAttribute("href"), window.location.origin);
+        const linkPath = (url.pathname || "/").replace(/\/+$/, "") || "/";
+        match = url.origin === window.location.origin && linkPath === currentPath;
+      } catch (_) {
+        match = false;
+      }
+      const nextAttr = match ? "true" : null;
+      const prevAttr = link.getAttribute("data-freshrbx-nav-active");
+      if (prevAttr !== nextAttr) {
+        if (nextAttr) {
+          link.setAttribute("data-freshrbx-nav-active", nextAttr);
+        } else {
+          link.removeAttribute("data-freshrbx-nav-active");
+        }
+      }
+    }
+  }
+
   function ensureAll() {
     state.ensureScheduled = false;
     ensureStyles();
@@ -1866,6 +2136,7 @@
     if (document.body) {
       ensureBackgroundLayers();
       ensureUiHost();
+      syncActiveNavLinks();
       updateChatDockOffset();
     }
     attachSubtreeObservers();
@@ -2056,7 +2327,14 @@
   }
 
   // Register lifecycle listeners first so mount never depends on early DOM timing
-  window.addEventListener("load", ensureAll, { once: true });
+  window.addEventListener(
+    "load",
+    () => {
+      ensureAll();
+      window.setTimeout(updateChatDockOffset, 1200);
+    },
+    { once: true }
+  );
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensureAll, { once: true });
     // Immediate synchronous bootstrap to prevent white flash before DOMContentLoaded

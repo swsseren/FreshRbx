@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Strictly scoped remote IPC capability for Roblox domains: custom theme commands and file picker dialog only.",
+  "description": "Remote IPC capability for Roblox domains: custom theme commands, fullscreen toggle and file picker dialog only. NOTE: because build.frontendDist is https://www.roblox.com/home, Tauri classifies every https://www.roblox.com/* page as the local app origin, so `local` must be true or the injected overlay receives no IPC at all.",
   "windows": ["main"],
-  "local": false,
+  "local": true,
   "remote": {
     "urls": ["https://*.roblox.com/*", "https://roblox.com/*"]
   },
@@ -14,6 +14,7 @@
     "allow-save-config",
     "allow-pick-background-image",
     "allow-load-custom-css",
-    "allow-save-custom-css"
+    "allow-save-custom-css",
+    "allow-toggle-fullscreen"
   ]
 }

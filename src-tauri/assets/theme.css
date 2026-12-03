@@ -60,7 +60,7 @@
   background-repeat: no-repeat;
   filter: blur(var(--frbx-bg-blur));
   transform: translateZ(0);
-  will-change: filter, background-image;
+  will-change: filter;
 }
 
 #freshrbx-dimmer-layer {
@@ -90,14 +90,14 @@ html[data-freshrbx-preset="obsidian-glass"] #freshrbx-dimmer-layer {
   display: block !important;
 }
 
-/* Obsidian Glass architectural monochrome depth when no image is selected yet */
+/* Obsidian Glass architectural monochrome mesh when no image is selected yet */
 html[data-freshrbx-preset="obsidian-glass"][data-freshrbx-has-bg="false"] #freshrbx-wallpaper-layer {
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% -12%, rgba(255, 255, 255, 0.075), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 88% 92%, rgba(255, 255, 255, 0.04), transparent 62%),
-    radial-gradient(ellipse 45% 40% at 12% 72%, rgba(255, 255, 255, 0.03), transparent 60%),
-    linear-gradient(180deg, #050507 0%, #0b0b0f 48%, #040406 100%);
-  filter: none;
+    radial-gradient(ellipse 85% 58% at 50% -8%, rgba(226, 232, 240, 0.34), transparent 64%),
+    radial-gradient(ellipse 60% 48% at 88% 86%, rgba(148, 163, 184, 0.24), transparent 62%),
+    radial-gradient(ellipse 52% 45% at 10% 76%, rgba(148, 163, 184, 0.2), transparent 60%),
+    linear-gradient(160deg, #0b0d12 0%, #1d212d 48%, #090b10 100%);
+  filter: blur(var(--frbx-bg-blur));
 }
 
 /* ==========================================================================
@@ -107,9 +107,10 @@ html[data-freshrbx-preset="obsidian-glass"][data-freshrbx-has-bg="false"] #fresh
 html[data-freshrbx-preset="pitch-black"] {
   --frbx-active-header-bg: var(--frbx-surface-elevated);
   --frbx-active-sidebar-bg: var(--frbx-surface-elevated);
-  --frbx-active-card-bg: var(--frbx-surface-card);
+  --frbx-active-card-bg: rgba(18, 18, 22, var(--frbx-card-opacity));
   --frbx-active-modal-bg: var(--frbx-surface-elevated);
   --frbx-active-backdrop: none;
+  --frbx-active-card-backdrop: none;
   --frbx-active-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.42);
 }
 
@@ -119,20 +120,22 @@ html[data-freshrbx-preset="pitch-black"][data-freshrbx-has-bg="true"] {
   --frbx-active-card-bg: rgba(13, 13, 16, var(--frbx-card-opacity));
   --frbx-active-modal-bg: rgba(10, 10, 12, var(--frbx-modal-opacity));
   --frbx-active-backdrop: blur(12px) saturate(115%);
+  --frbx-active-card-backdrop: none;
   --frbx-active-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 28px rgba(0, 0, 0, 0.48);
 }
 
 html[data-freshrbx-preset="obsidian-glass"] {
-  --frbx-active-header-bg: rgba(10, 10, 12, var(--frbx-card-opacity));
-  --frbx-active-sidebar-bg: rgba(10, 10, 12, var(--frbx-card-opacity));
-  --frbx-active-card-bg: rgba(10, 10, 12, var(--frbx-card-opacity));
-  --frbx-active-modal-bg: rgba(10, 10, 12, var(--frbx-modal-opacity));
-  --frbx-active-backdrop: blur(14px) saturate(120%);
-  --frbx-active-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 10px 32px rgba(0, 0, 0, 0.5);
+  --frbx-active-header-bg: rgba(14, 15, 20, var(--frbx-card-opacity));
+  --frbx-active-sidebar-bg: rgba(14, 15, 20, var(--frbx-card-opacity));
+  --frbx-active-card-bg: rgba(18, 19, 26, var(--frbx-card-opacity));
+  --frbx-active-modal-bg: rgba(14, 15, 20, var(--frbx-modal-opacity));
+  --frbx-active-backdrop: blur(16px) saturate(130%);
+  --frbx-active-card-backdrop: none;
+  --frbx-active-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 32px rgba(0, 0, 0, 0.52);
 }
 
 /* ==========================================================================
-   Active Theme Base Overrides (Pitch Black & Obsidian Glass)
+   Active Theme Base Overrides & Roblox 2026 Foundation Token Unification
    Zero selectors match when data-freshrbx-preset="default"
    ========================================================================== */
 
@@ -141,16 +144,116 @@ html[data-freshrbx-preset="obsidian-glass"] {
   color-scheme: dark !important;
   background-color: var(--frbx-surface-base) !important;
   color: var(--frbx-text-primary) !important;
+}
 
-  /* Harmonize modern Roblox Foundation / UI surface CSS variables */
+html[data-freshrbx-preset="pitch-black"],
+html[data-freshrbx-preset="obsidian-glass"],
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(
+    body,
+    .light-theme,
+    .dark-theme,
+    .foundation-web-light-theme,
+    .foundation-web-dark-theme,
+    .theme-default
+  ) {
+  color-scheme: dark !important;
+
+  /* Force LightningCSS mode switcher used by Roblox FoundationCss into dark palette */
+  --lightningcss-light: ;
+  --lightningcss-dark: initial;
+
+  /* Surfaces */
   --color-surface-0: #000000;
   --color-surface-100: var(--frbx-active-card-bg);
   --color-surface-200: var(--frbx-surface-elevated);
   --color-surface-300: var(--frbx-surface-input);
+  --light-mode-surface-0: #000000;
+  --light-mode-surface-100: var(--frbx-active-card-bg);
+  --light-mode-surface-200: var(--frbx-surface-elevated);
+  --light-mode-surface-300: var(--frbx-surface-input);
+  --dark-mode-surface-0: #000000;
+  --dark-mode-surface-100: var(--frbx-active-card-bg);
+  --dark-mode-surface-200: var(--frbx-surface-elevated);
+  --dark-mode-surface-300: var(--frbx-surface-input);
   --surface-0: #000000;
   --surface-100: var(--frbx-active-card-bg);
   --surface-200: var(--frbx-surface-elevated);
   --surface-300: var(--frbx-surface-input);
+
+  /* Common Chrome */
+  --color-common-navigation-bar: var(--frbx-active-header-bg);
+  --color-common-heavy-divider: var(--frbx-border-subtle);
+  --color-common-backdrop: rgba(0, 0, 0, 0.72);
+  --color-common-scrim: rgba(0, 0, 0, 0.65);
+  --color-common-shimmer: rgba(255, 255, 255, 0.06);
+  --light-mode-common-navigation-bar: var(--frbx-active-header-bg);
+  --light-mode-common-heavy-divider: var(--frbx-border-subtle);
+  --dark-mode-common-navigation-bar: var(--frbx-active-header-bg);
+  --dark-mode-common-heavy-divider: var(--frbx-border-subtle);
+
+  /* Typography & Content (fixes dark/invisible Light Mode text & headings) */
+  --color-content-emphasis: #fafafa;
+  --color-content-default: #e4e4e7;
+  --color-content-muted: #a1a1aa;
+  --color-content-link: var(--frbx-accent);
+  --light-mode-content-emphasis: #fafafa;
+  --light-mode-content-default: #e4e4e7;
+  --light-mode-content-muted: #a1a1aa;
+  --light-mode-content-link: var(--frbx-accent);
+  --dark-mode-content-emphasis: #fafafa;
+  --dark-mode-content-default: #e4e4e7;
+  --dark-mode-content-muted: #a1a1aa;
+  --dark-mode-content-link: var(--frbx-accent);
+
+  /* Strokes & Shift Tints (fixes white Add Friends circle & light pills) */
+  --color-stroke-default: var(--frbx-border-subtle);
+  --color-stroke-emphasis: var(--frbx-border-strong);
+  --color-stroke-muted: rgba(255, 255, 255, 0.06);
+  --color-stroke-contrast-alpha: rgba(255, 255, 255, 0.14);
+  --light-mode-stroke-default: var(--frbx-border-subtle);
+  --light-mode-stroke-emphasis: var(--frbx-border-strong);
+  --light-mode-stroke-muted: rgba(255, 255, 255, 0.06);
+  --dark-mode-stroke-default: var(--frbx-border-subtle);
+  --dark-mode-stroke-emphasis: var(--frbx-border-strong);
+  --dark-mode-stroke-muted: rgba(255, 255, 255, 0.06);
+
+  --color-shift-100: rgba(255, 255, 255, 0.05);
+  --color-shift-200: rgba(255, 255, 255, 0.09);
+  --color-shift-300: rgba(255, 255, 255, 0.14);
+  --color-shift-400: rgba(255, 255, 255, 0.2);
+  --light-mode-shift-100: rgba(255, 255, 255, 0.05);
+  --light-mode-shift-200: rgba(255, 255, 255, 0.09);
+  --light-mode-shift-300: rgba(255, 255, 255, 0.14);
+  --light-mode-shift-400: rgba(255, 255, 255, 0.2);
+  --dark-mode-shift-100: rgba(255, 255, 255, 0.05);
+  --dark-mode-shift-200: rgba(255, 255, 255, 0.09);
+  --dark-mode-shift-300: rgba(255, 255, 255, 0.14);
+  --dark-mode-shift-400: rgba(255, 255, 255, 0.2);
+
+  /* Actions & Accent Color Integration */
+  --color-action-emphasis-background: var(--frbx-accent);
+  --color-action-emphasis-border: var(--frbx-accent);
+  --color-action-emphasis-foreground: var(--frbx-accent-contrast);
+  --color-action-soft-emphasis-background: var(--frbx-accent-soft);
+  --color-action-soft-emphasis-border: var(--frbx-accent-border);
+  --color-action-soft-emphasis-foreground: var(--frbx-accent);
+  --color-action-standard-background: var(--frbx-surface-input);
+  --color-action-standard-border: var(--frbx-border-subtle);
+  --color-action-standard-foreground: #fafafa;
+  --color-action-subtle-background: rgba(255, 255, 255, 0.06);
+  --color-action-subtle-border: transparent;
+  --color-action-subtle-foreground: #e4e4e7;
+  --color-action-link-foreground: var(--frbx-accent);
+  --light-mode-action-emphasis-background: var(--frbx-accent);
+  --light-mode-action-emphasis-foreground: var(--frbx-accent-contrast);
+  --light-mode-action-soft-emphasis-background: var(--frbx-accent-soft);
+  --light-mode-action-soft-emphasis-foreground: var(--frbx-accent);
+  --light-mode-action-standard-background: var(--frbx-surface-input);
+  --light-mode-action-standard-foreground: #fafafa;
+  --light-mode-action-subtle-background: rgba(255, 255, 255, 0.06);
+  --light-mode-action-subtle-foreground: #e4e4e7;
+  --light-mode-action-link-foreground: var(--frbx-accent);
 }
 
 html[data-freshrbx-preset="pitch-black"] ::selection,
@@ -162,6 +265,7 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
 /* Root page shells stay transparent so #000000 canvas or wallpaper shows cleanly */
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
   :is(
+    #theme-background,
     body,
     body#rbx-body,
     body.rbx-body,
@@ -197,16 +301,35 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
   color: var(--frbx-text-primary) !important;
 }
 
-/* Harmonize Roblox Light Mode monochrome nav sprites on dark surfaces */
+/* Harmonize Roblox Light Mode monochrome nav sprites on dark surfaces (scoped to nav & header) */
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
   .light-theme
   :is(
-    .rbx-header [class*="icon-nav-"],
-    .rbx-left-col [class*="icon-nav-"],
+    #header span[class*="icon-"]:not(.icon-robux-gold):not(.icon-logo-r),
+    .rbx-header span[class*="icon-"]:not(.icon-robux-gold):not(.icon-logo-r),
+    #navigation span[class*="icon-"]:not(.icon-robux-gold):not(.icon-logo-r),
+    .rbx-left-col span[class*="icon-"]:not(.icon-robux-gold):not(.icon-logo-r),
     .rbx-header .icon-logo,
-    .rbx-header .icon-logo-r
+    .rbx-header .icon-logo-r,
+    .add-friends-icon,
+    .see-all-link-icon span[class*="icon-"]
   ) {
-  filter: invert(0.88) hue-rotate(180deg);
+  filter: invert(0.92) hue-rotate(180deg) brightness(1.08);
+}
+
+/* Fix Add Friends tile / light-theme circular icon tiles in Friends carousel */
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(
+    .add-friend-tile,
+    .add-friends-tile,
+    .friend-tile .avatar-card-container,
+    .friends-carousel-container .add-friend-tile,
+    .friends-carousel-container button[class*="add"],
+    .friends-carousel-container a[href*="/users/friends"] .thumbnail-2d-container
+  ) {
+  background-color: #141418 !important;
+  border: 1px solid var(--frbx-border-strong) !important;
+  color: #fafafa !important;
 }
 
 /* Ensure Roblox dark/light theme background utilities never flash white or grey */
@@ -249,7 +372,10 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .profile-display-name,
     .text-name,
     .text-lead,
-    .text-emphasis
+    .text-emphasis,
+    [class*="textIconRowText"],
+    [class*="textIconRow"] span,
+    [class*="titleSubtitleContainer"] [class*="textOverride"]
   ) {
   color: var(--frbx-text-primary) !important;
 }
@@ -281,13 +407,23 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
-  :is(.text-link, a.text-name, a.game-creator-link, .profile-header-username a) {
+  :is(
+    .text-link,
+    a.text-name,
+    a.game-creator-link,
+    .profile-header-username a,
+    .see-all-link,
+    .see-all-link-icon,
+    .games-list-header a,
+    a[class*="see-all"]
+  ) {
   color: var(--frbx-accent) !important;
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
-  :is(.text-link:hover, a.text-name:hover) {
+  :is(.text-link:hover, a.text-name:hover, .see-all-link:hover, .see-all-link-icon:hover) {
   color: var(--frbx-text-primary) !important;
+  border-color: var(--frbx-accent-border) !important;
 }
 
 /* ==========================================================================
@@ -321,15 +457,16 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .rbx-header .rbx-navbar li a:hover,
     .rbx-header .rbx-navbar li a:focus,
     .rbx-header .rbx-navbar li.active a,
+    .rbx-header .rbx-navbar li a[aria-current="page"],
     .rbx-header .nav-menu-title:hover
   ) {
-  color: var(--frbx-text-primary) !important;
+  color: var(--frbx-accent) !important;
   border-bottom-color: var(--frbx-accent) !important;
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
   :is(.rbx-header .age-bracket-label-username, .rbx-header #nav-robux-amount, .rbx-header .rbx-text-navbar-right) {
-  color: var(--frbx-text-primary) !important;
+  color: var(--frbx-accent) !important;
 }
 
 /* Header Search Dropdown */
@@ -365,7 +502,8 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .rbx-left-col,
     .dark-theme .rbx-left-col,
     .light-theme .rbx-left-col,
-    .rbx-left-col .rbx-scrollbar
+    .rbx-left-col .rbx-scrollbar,
+    div[class*="width-[288px]"]
   ) {
   background-color: var(--frbx-active-sidebar-bg) !important;
   backdrop-filter: var(--frbx-active-backdrop);
@@ -374,23 +512,95 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
-  :is(.rbx-left-col li a, .rbx-left-col .text-nav, .rbx-left-col .dynamic-overflow-container) {
-  color: var(--frbx-text-secondary) !important;
+  :is(
+    #navigation li a,
+    #navigation li a span,
+    .rbx-left-col li a,
+    .rbx-left-col li a span,
+    .rbx-left-col .text-nav,
+    .rbx-left-col .dynamic-overflow-container,
+    .rbx-left-col .dynamic-ellipsis-item,
+    .rbx-left-col .font-header-2,
+    nav a,
+    nav a span
+  ) {
+  color: #e4e4e7 !important;
   border-radius: var(--frbx-radius-sm);
-  transition: color 120ms ease, background-color 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
-  :is(.rbx-left-col li a:hover, .rbx-left-col li a:focus) {
-  background-color: var(--frbx-surface-hover) !important;
-  color: var(--frbx-text-primary) !important;
+  :is(
+    #navigation .age-bracket-label-username,
+    .rbx-left-col .age-bracket-label-username,
+    .rbx-left-col .rbx-upgrade-now a,
+    .rbx-left-col .rbx-upgrade-now .btn-growth-md,
+    nav a[href*="/users/"][href*="/profile"] span
+  ) {
+  color: var(--frbx-accent) !important;
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
-  :is(.rbx-left-col li.active a, .rbx-left-col a[aria-current="page"]) {
+  :is(
+    #navigation li a:hover,
+    #navigation li a:focus,
+    .rbx-left-col li a:hover,
+    .rbx-left-col li a:focus,
+    nav a:hover,
+    nav a:focus
+  ) {
   background-color: var(--frbx-accent-soft) !important;
-  color: var(--frbx-text-primary) !important;
-  box-shadow: inset 2px 0 0 var(--frbx-accent);
+  color: var(--frbx-accent) !important;
+}
+
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(
+    #navigation li a:hover span,
+    #navigation li a:focus span,
+    .rbx-left-col li a:hover span,
+    .rbx-left-col li a:focus span,
+    nav a:hover span,
+    nav a:focus span
+  ) {
+  color: var(--frbx-accent) !important;
+}
+
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(
+    #navigation li.active a,
+    #navigation a[aria-current="page"],
+    #navigation a[data-freshrbx-nav-active="true"],
+    .rbx-left-col li.active a,
+    .rbx-left-col a[aria-current="page"],
+    .rbx-left-col a[data-freshrbx-nav-active="true"],
+    nav a[aria-current="page"],
+    nav a[data-freshrbx-nav-active="true"],
+    nav a.bg-shift-200
+  ) {
+  background-color: var(--frbx-accent-soft) !important;
+  color: var(--frbx-accent) !important;
+  box-shadow: inset 3px 0 0 var(--frbx-accent) !important;
+}
+
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(
+    #navigation li.active a span,
+    #navigation a[aria-current="page"] span,
+    #navigation a[data-freshrbx-nav-active="true"] span,
+    .rbx-left-col li.active a span,
+    .rbx-left-col a[aria-current="page"] span,
+    .rbx-left-col a[data-freshrbx-nav-active="true"] span,
+    nav a[aria-current="page"] span,
+    nav a[data-freshrbx-nav-active="true"] span,
+    nav a.bg-shift-200 span
+  ) {
+  color: var(--frbx-accent) !important;
+}
+
+:is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
+  :is(.rbx-left-col .notification-blue, #navigation .notification-blue, .rbx-left-col .notification) {
+  background-color: var(--frbx-accent) !important;
+  color: var(--frbx-accent-contrast) !important;
 }
 
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
@@ -447,8 +657,8 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .catalog-filter-panel
   ) {
   background-color: var(--frbx-active-card-bg) !important;
-  backdrop-filter: var(--frbx-active-backdrop);
-  -webkit-backdrop-filter: var(--frbx-active-backdrop);
+  backdrop-filter: var(--frbx-active-card-backdrop);
+  -webkit-backdrop-filter: var(--frbx-active-card-backdrop);
   border: 1px solid var(--frbx-border-subtle) !important;
   border-radius: var(--frbx-radius-md) !important;
   box-shadow: var(--frbx-active-card-shadow) !important;
@@ -469,7 +679,7 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
   background-color: transparent !important;
 }
 
-/* Subtle dark hover elevation on interactive cards */
+/* Accent hover elevation on interactive cards */
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])
   :is(
     .game-card-container:hover,
@@ -481,7 +691,7 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .store-card:hover,
     .rbx-game-server-item:hover
   ) {
-  border-color: var(--frbx-border-strong) !important;
+  border-color: var(--frbx-accent-border) !important;
 }
 
 /* Keep card thumbnails crisp and transparent behind rounded images */
@@ -624,7 +834,8 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
     .chat-windows-header,
     .chat-friend-list,
     .chat-search,
-    .dialog-input-container
+    .dialog-input-container,
+    .react-chat-root > div
   ) {
   background-color: var(--frbx-active-modal-bg) !important;
   backdrop-filter: var(--frbx-active-backdrop);
@@ -844,7 +1055,7 @@ html[data-freshrbx-preset="obsidian-glass"] ::selection {
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"])::-webkit-scrollbar-thumb:hover,
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"]) ::-webkit-scrollbar-thumb:hover,
 :is(html[data-freshrbx-preset="pitch-black"], html[data-freshrbx-preset="obsidian-glass"]) .rbx-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.28);
+  background-color: var(--frbx-accent-border);
 }
 
 /* ==========================================================================
