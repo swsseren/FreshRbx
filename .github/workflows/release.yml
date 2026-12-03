@@ -71,7 +71,7 @@ jobs:
       - name: Build release binary
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
-      - name: Package portable ZIP and generate SHA256SUMS
+      - name: Package standalone EXE, portable ZIP, and SHA256SUMS
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -83,6 +83,8 @@ jobs:
 
           $stageDir = Join-Path $PWD 'stage'
           $distDir = Join-Path $PWD 'dist'
+          $exeName = 'freshrbx.exe'
+          $distExePath = Join-Path $distDir $exeName
           $zipName = 'FreshRbx-windows-x64-portable.zip'
           $zipPath = Join-Path $distDir $zipName
           $sumsPath = Join-Path $distDir 'SHA256SUMS.txt'
@@ -90,7 +92,8 @@ jobs:
           Remove-Item -LiteralPath $stageDir, $distDir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $stageDir, $distDir -Force | Out-Null
 
-          Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $stageDir 'freshrbx.exe')
+          Copy-Item -LiteralPath $binaryPath -Destination $distExePath
+          Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $stageDir $exeName)
           Copy-Item -LiteralPath (Join-Path $PWD 'README.md') -Destination (Join-Path $stageDir 'README.md')
           Copy-Item -LiteralPath (Join-Path $PWD 'LICENSE') -Destination (Join-Path $stageDir 'LICENSE')
           [System.IO.File]::WriteAllBytes((Join-Path $stageDir '.portable'), [byte[]]@())
@@ -117,16 +120,18 @@ jobs:
             $archive.Dispose()
           }
 
-          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $sumsContent = "$hash  $zipName`n"
+          $exeHash = (Get-FileHash -LiteralPath $distExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sumsContent = "$exeHash  $exeName`n$zipHash  $zipName`n"
           [System.IO.File]::WriteAllText($sumsPath, $sumsContent, [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Generated SHA256SUMS.txt: $hash  $zipName"
+          Write-Host "Generated SHA256SUMS.txt:`n$sumsContent"
 
       - name: Upload portable build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: FreshRbx-windows-x64-portable-${{ steps.meta.outputs.version }}
           path: |
+            dist/freshrbx.exe
             dist/FreshRbx-windows-x64-portable.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
@@ -139,5 +144,6 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
+            dist/freshrbx.exe
             dist/FreshRbx-windows-x64-portable.zip
             dist/SHA256SUMS.txt

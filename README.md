@@ -6,11 +6,12 @@ Lightweight, portable, open-source Roblox desktop launcher built with Rust and T
 
 ## Download
 
-Download the latest portable Windows x64 archive (`FreshRbx-windows-x64-portable.zip`) from the [GitHub Releases](https://github.com/swsseren/FreshRbx/releases) page, extract it to any folder, and run `freshrbx.exe`.
+Download the standalone `freshrbx.exe` directly — or grab the portable Windows x64 archive (`FreshRbx-windows-x64-portable.zip`) — from the [GitHub Releases](https://github.com/swsseren/FreshRbx/releases) page, and run `freshrbx.exe`.
 
-Verify archive integrity against the accompanying `SHA256SUMS.txt`:
+Verify integrity against the accompanying `SHA256SUMS.txt`:
 
 ```powershell
+Get-FileHash .\freshrbx.exe -Algorithm SHA256
 Get-FileHash .\FreshRbx-windows-x64-portable.zip -Algorithm SHA256
 ```
 
